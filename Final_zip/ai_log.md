@@ -1,6 +1,6 @@
 # ai_log.md: Project 1 (FIFO constrained-random verification)
 
-**Team:** Group 21  **AI used:** Claude  **Verified by:** Matthew Krumholz and Colby Tuttle
+**Team:** Group 21, Matthew Krumholz and Colby Tuttle  **AI used:** Claude (chat)  **Verified by:** Matthew Krumholz and Colby Tuttle
 
 Rule I followed: the AI drafts, I run it, and only what I measured counts as evidence.
 The AI could not run any code in its sandbox (no cocotb, pyvsc, or simulator), so
@@ -90,6 +90,22 @@ every "evidence" line below comes from my runs, not from the AI.
   The prediction under test: `rd_data_empty_zero` survives (unobservable by design);
   the other four are found.
 - **Honest limit:** hand-made mutants test my suite, but they are not the hidden pool.
+
+### 7. Colby's AI use (planning, report, coverage follow-up)
+- **Used for:** splitting the assignment into the two roles; a first draft of
+  `vplan.md` (`ea6de3c`); setup steps for running the suite and the mutation
+  harness on Eustis; drafting the report and `CONTRIBUTIONS.md`. Claude also built
+  a separate reference implementation of both layers so Colby could study each
+  part; it is not in this repo and nothing from it was submitted.
+- **Coverage follow-up:** from Matthew's run output (95.0 %, 170/179), Claude
+  flagged two problems: the `both_wrap` bin is unreachable (both pointers on their
+  last slot means count is 0 or DEPTH, where only one operation can happen), and
+  stale copies of `crv/coverage.py` and `crv/txn.py` next to `crv/stim.py` shared
+  coverpoint names, so C10 read a run counter that was never updated (0/4).
+- **Evidence:** after `both_wrap` was removed and the stale files were deleted,
+  Matthew's rerun reached 178/178 bins. Every number in the report comes from
+  Matthew's Eustis runs, not from the AI.
+- **Verified by:** Colby Tuttle (reviewed the report against the run output).
 
 ## What the AI got wrong, in one list
 1. First layout ignored the harness (`DUT=` override, directory, `PYTHONPATH`).
