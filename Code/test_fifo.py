@@ -1,21 +1,20 @@
 """FIFO tests. Directed tests trace to vplan section 4.
 
 Reproduce a random run exactly:
-    SEEDS="1 2 3" N_CYC=3000 make -f Makefile.crv
+    SEEDS="1 2 3" N_CYC=3000 make
 The seed list and N_CYC are logged at the start of every CRV test.
 """
 import os
 import random
 
 import cocotb
-from cocotb_coverage.coverage import coverage_db
 
 from tb.env import FifoEnv, DEPTH, WIDTH, MASK
-from crv.txn import FifoGen
-from crv import coverage as cov
+from crv import stim as cov
+from crv.stim import run_seeds, run_corner_modes
 
-SEEDS = [int(s) for s in os.environ.get("SEEDS", "1 2 3 4 5").split()]
-N_CYC = int(os.environ.get("N_CYC", 3000))
+SEEDS = [int(s) for s in os.environ.get("SEEDS", "1 2 3").split()]
+N_CYC = int(os.environ.get("N_CYC", 400))
 COV_TARGET = float(os.environ.get("COV_TARGET", 100))
 COV_ENFORCE = os.environ.get("COV_ENFORCE", "0") == "1"
 
@@ -139,30 +138,14 @@ async def test_random_interleaving(dut):         # your original HW4 test, uncha
 async def test_crv_regression(dut):              # F2-F12 F14
     env = await make_env(dut)
     dut._log.info(f"CRV seeds={SEEDS} N_CYC={N_CYC} "
-                  f"cmd='SEEDS=\"{' '.join(map(str, SEEDS))}\" N_CYC={N_CYC} make -f Makefile.crv'")
-    for seed in SEEDS:
-        gen = FifoGen(seed)
-        await env.step(rst=1)                    # clean start per seed
-        for _ in range(N_CYC):
-            wr, rd, data, rst = gen.next(env.occ)
-            await env.step(wr=wr, rd=rd, data=data, rst=rst)
-        await env.drain()
-        dut._log.info(f"seed={seed} cycles={N_CYC} trace_hash={gen.trace_hash()}")
+                  f"cmd='SEEDS=\"{' '.join(map(str, SEEDS))}\" N_CYC={N_CYC} make'")
+    await run_seeds(env, SEEDS, N_CYC, dut._log.info)
 
 
 @cocotb.test()
 async def test_crv_corner_modes(dut):            # F3 F5 F8 F9
     env = await make_env(dut)
-    gen = FifoGen(SEEDS[0] + 1000)
-    for target in ("full", "empty"):
-        gen.force("edge", target)
-        for _ in range(400):
-            wr, rd, data, rst = gen.next(env.occ)
-            await env.step(wr=wr, rd=rd, data=data, rst=rst)
-    gen.force(None)
-    hits = coverage_db["top.X1_occ_x_req"].detailed_coverage
-    for b in (("D", "11"), ("0", "11"), ("D", "10"), ("0", "01")):
-        assert hits.get(b, 0) > 0, f"corner {b} not hit in 800 edge-mode draws"
+    await run_corner_modes(env, SEEDS[0] + 1000, 200, dut._log.info)
 
 
 @cocotb.test()

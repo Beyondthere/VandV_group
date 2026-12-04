@@ -1,22 +1,25 @@
-"""Layered FIFO testbench: Driver -> DUT -> Monitor -> Scoreboard (+ coverage).
+"""Layered FIFO testbench in one file: config, Driver, Monitor, Scoreboard, FifoEnv.
 
-Driver     wiggles pins only.
-Monitor    reads pins only (inputs AND outputs) and publishes one observation
-           dict per clock. Knows nothing about the model.
-Scoreboard FifoModel is the oracle, plus a model-independent invariant check.
+Driver     pin wiggling only.
+Monitor    reads pins (inputs and outputs) 1 ns after the rising edge and
+           publishes one observation dict per clock. Knows nothing about the model.
+Scoreboard FifoModel is the reference queue, plus model-independent invariants.
 FifoEnv    glues them; coverage subscribes to the monitor.
 """
 import os
 
+import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, FallingEdge, Timer
 from models.fifo_model import FifoModel
 
+# ---- config (must match the DUT build; defaults 8/8) -----------------------
 WIDTH = int(os.environ.get("WIDTH", 8))
 DEPTH = int(os.environ.get("DEPTH", 8))
 MASK = (1 << WIDTH) - 1
 
 
+# ---- Driver ----------------------------------------------------------------
 class Driver:
     def __init__(self, dut):
         self.dut = dut
@@ -43,9 +46,8 @@ class Driver:
         await RisingEdge(d.clk)
 
 
+# ---- Monitor ---------------------------------------------------------------
 class Monitor:
-    """Samples 1 ns after the rising edge and publishes an observation dict."""
-
     def __init__(self, dut):
         self.dut = dut
         self.prev_count = 0          # last observed count = pre-edge occupancy
@@ -80,7 +82,6 @@ class Monitor:
         do_rd = (not rst) and obs["rd"] and pre > 0
         obs.update(occ_pre=pre, do_wr=int(bool(do_wr)), do_rd=int(bool(do_rd)),
                    wr_idx=self.wr_idx, rd_idx=self.rd_idx)
-        # advance derived state
         if rst:
             self.wr_idx = self.rd_idx = 0
         else:
@@ -92,6 +93,7 @@ class Monitor:
         return obs
 
 
+# ---- Scoreboard ------------------------------------------------------------
 class Scoreboard:
     def __init__(self):
         self.model = FifoModel(WIDTH, DEPTH)
@@ -102,15 +104,15 @@ class Scoreboard:
         m = self.model
         ctx = f"cycle {cyc} (wr={obs['wr']} rd={obs['rd']} data={obs['data']:#x} rst={obs['rst']})"
 
-        # 1. model-independent invariants (spec behavior 5)
+        # model-independent invariants (spec behavior 5)
         assert 0 <= obs["count"] <= DEPTH, f"{ctx}: count {obs['count']} out of range"
         assert obs["full"] == int(obs["count"] == DEPTH), f"{ctx}: full flag vs count"
         assert obs["empty"] == int(obs["count"] == 0), f"{ctx}: empty flag vs count"
         assert not (obs["full"] and obs["empty"]), f"{ctx}: full and empty together"
 
-        # 2. reference model
+        # reference model
         if obs["rst"]:
-            m.reset()                       # reset wins over wr/rd (vplan risk #3)
+            m.reset()                       # reset wins over wr/rd (vplan risk 3)
         else:
             m.step(obs["wr"], obs["data"], obs["rd"])
         assert obs["count"] == m.count, f"{ctx}: count DUT={obs['count']} MODEL={m.count}"
@@ -121,6 +123,7 @@ class Scoreboard:
         self.n_checks += 1
 
 
+# ---- Env -------------------------------------------------------------------
 class FifoEnv:
     def __init__(self, dut, coverage=True):
         self.dut = dut
@@ -130,16 +133,15 @@ class FifoEnv:
         self.score = Scoreboard()
         self.cyc = 0
         if coverage:
-            from crv.coverage import sample as cov_sample
+            from crv.stim import sample as cov_sample
             self.monitor.subscribe(cov_sample)
 
     @property
     def occ(self):
-        """Model occupancy (pre-edge), used to steer the random generator."""
+        """Model occupancy (pre-edge); steers the random generator."""
         return self.score.model.count
 
     async def start(self):
-        import cocotb
         cocotb.start_soon(Clock(self.dut.clk, 10, units="ns").start())
         await self.driver.reset()
 
@@ -157,4 +159,4 @@ class FifoEnv:
             await self.step(rd=1)
 
 
-FifoCalls = FifoEnv                     # your original class name
+FifoCalls = FifoEnv                         # your original class name
