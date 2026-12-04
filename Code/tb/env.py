@@ -18,7 +18,6 @@ WIDTH = int(os.environ.get("WIDTH", 8))
 DEPTH = int(os.environ.get("DEPTH", 8))
 MASK = (1 << WIDTH) - 1
 
-
 # ---- Driver ----------------------------------------------------------------
 class Driver:
     def __init__(self, dut):
@@ -44,7 +43,6 @@ class Driver:
         d.rd_en.value = rd
         d.wr_data.value = data
         await RisingEdge(d.clk)
-
 
 # ---- Monitor ---------------------------------------------------------------
 class Monitor:
@@ -92,7 +90,6 @@ class Monitor:
         self.prev_count = obs["count"]
         return obs
 
-
 # ---- Scoreboard ------------------------------------------------------------
 class Scoreboard:
     def __init__(self):
@@ -123,12 +120,12 @@ class Scoreboard:
         self.n_checks += 1
 
 
-# ---- Env -------------------------------------------------------------------
+# ---- Enviroment -------------------------------------------------------------------
 class FifoEnv:
     def __init__(self, dut, coverage=True):
         self.dut = dut
         self.driver = Driver(dut)
-        self.drive = self.driver            # your original attribute name
+        self.drive = self.driver            
         self.monitor = Monitor(dut)
         self.score = Scoreboard()
         self.cyc = 0
@@ -149,7 +146,7 @@ class FifoEnv:
         data &= MASK
         await self.driver.cycle(wr, rd, data, rst)
         obs = await self.monitor.sample()
-        self.score.check(obs, self.cyc)     # check first: no coverage from a failing DUT
+        self.score.check(obs, self.cyc)     
         self.monitor.publish(obs)
         self.cyc += 1
         return obs
@@ -159,4 +156,4 @@ class FifoEnv:
             await self.step(rd=1)
 
 
-FifoCalls = FifoEnv                         # your original class name
+FifoCalls = FifoEnv                        

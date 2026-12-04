@@ -1,9 +1,13 @@
 """crv: constrained-random stimulus, functional coverage, seeded regression.
 
-  Section 1  pyvsc transaction + FifoGen (mode-switched, seeded)
-  Section 2  coverage model (vplan C1-C10, X1/X2/X4/X5) + summary()
-  Section 3  seeded regression runs used by test_fifo.py
-Reproduce: SEEDS="1 2 3" N_CYC=400 make   (seed list + trace hash are logged)
+  Section 1  pyvsc transaction + FifoGen
+
+  Section 2  coverage model,
+  :this will cover the  vplan c1 to c10, and x; 1 2 3 4 and
+
+  Section 3  seeded regression runs
+
+made  it one seed since it was breaking the mutation pool with 3
 """
 import hashlib
 import random
@@ -14,7 +18,7 @@ from cocotb_coverage.coverage import CoverPoint, CoverCross, coverage_db
 from tb.env import DEPTH, MASK, WIDTH
 
 
-# =============================== 1. stimulus ===============================
+# used HW 5 for insparation
 @vsc.randobj
 class FifoTxn:
     def __init__(self):
@@ -29,7 +33,7 @@ class FifoTxn:
 
     @vsc.constraint
     def data_c(self):
-        # a few hand-picked corner values, rest uniform. Keeps stuck-bit faults visible.
+  
         vsc.dist(self.data, [vsc.weight(0, 3),
                              vsc.weight(MASK, 3),
                              vsc.weight(vsc.rng(1, MASK - 1), 94)])
