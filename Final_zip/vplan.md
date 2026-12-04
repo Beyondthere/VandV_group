@@ -1,6 +1,6 @@
 # Verification plan — Project 1 -- Constrained-Random Verification
 
-**Group 21:** <team names> `dut/specs/fifo.md`  **Date:** 2026-12-03
+**Group 21:** Matthew Krumholz and Colby Tuttle `dut/specs/fifo.md`  **Date:** 2026-12-03
 
 > A vplan is an argument that "done" is definable before you write tests. Every
 > row here is something we can defend in a signoff meeting. Rows we cannot defend
